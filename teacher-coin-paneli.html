@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>EduCoin — Teacher Panel</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:linear-gradient(135deg,#001428,#005670);color:#e8f8fb;margin:0;}
+header{background:#012a3d;padding:12px;display:flex;justify-content:space-around;align-items:center;}
+header button{background:#0089b7;border:none;border-radius:6px;color:white;font-weight:bold;padding:10px 18px;cursor:pointer;}
+header button:hover{background:#00a3d9;}
+main{max-width:900px;margin:20px auto;background:#012a3d;padding:20px;border-radius:12px;box-shadow:0 0 15px rgba(0,0,0,0.4);}
+input,textarea,button{width:100%;padding:10px;margin-top:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:#e8f8fb;font-size:14px;}
+button{background:#0089b7;cursor:pointer;font-weight:bold;} button:hover{background:#00a3d9;}
+table{width:100%;border-collapse:collapse;margin-top:10px;} th,td{padding:8px;text-align:left;font-size:14px;border-bottom:1px solid rgba(255,255,255,0.2);}
+img{max-width:100px;border-radius:6px;} .hidden{display:none;} h3{margin-top:0;}
+</style>
+</head>
+<body>
+
+<header>
+  <button onclick="show('students')">Talabalar</button>
+  <button onclick="show('coins')">Coin boshqaruvi</button>
+  <button onclick="show('products')">Mahsulotlar</button>
+  <button onclick="show('transactions')">Tranzaksiyalar</button>
+  <button onclick="logout()">Chiqish</button>
+</header>
+
+<main>
+  <section id="loginSection">
+    <h3>O‘qituvchi kirish</h3>
+    <input id="login" placeholder="Login (ixtiyoriy)"/>
+    <input id="pass" type="password" placeholder="Parol (ixtiyoriy)"/>
+    <button onclick="loginTeacher()">Kirish</button>
+  </section>
+
+  <section id="studentsSection" class="hidden">
+    <h3>Talabalar boshqaruvi</h3>
+    <input id="studentLogin" placeholder="Talaba login"/>
+    <input id="studentPass" placeholder="Parol"/>
+    <button onclick="addStudent()">Talaba qo‘shish</button>
+    <input id="studentDel" placeholder="O‘chiriladigan login"/>
+    <button onclick="deleteStudent()">Talabani o‘chirish</button>
+    <h4>Barcha talabalar</h4><div id="studentList"></div>
+  </section>
+
+  <section id="coinsSection" class="hidden">
+    <h3>EduCoin boshqaruvi</h3>
+    <input id="coinLogin" placeholder="Talaba login"/>
+    <input id="coinAmount" type="number" placeholder="Miqdor"/>
+    <button onclick="addCoin()">Coin qo‘shish</button>
+    <button onclick="removeCoin()">Coin ayirish</button>
+  </section>
+
+  <section id="productsSection" class="hidden">
+    <h3>Mahsulot boshqaruvi</h3>
+    <input id="productName" placeholder="Mahsulot nomi"/>
+    <input id="productPrice" type="number" placeholder="Coin miqdori"/>
+    <textarea id="productDesc" placeholder="Mahsulot izohi"></textarea>
+    <input id="productImage" type="file" accept="image/*"/>
+    <button onclick="addProduct()">Mahsulot qo‘shish</button>
+    <input id="productDel" placeholder="O‘chiriladigan mahsulot nomi"/>
+    <button onclick="deleteProduct()">Mahsulot o‘chirish</button>
+    <h4>Barcha mahsulotlar</h4><div id="productList"></div>
+  </section>
+
+  <section id="transactionsSection" class="hidden">
+    <h3>Tranzaksiyalar tarixi</h3>
+    <div id="txList"></div>
+  </section>
+</main>
+
+<script>
+const LS_USERS='edu_users_v2',LS_TX='edu_tx_v2',LS_PROD='edu_products_v1';
+function users(){return JSON.parse(localStorage.getItem(LS_USERS)||'{}');}
+function saveUsers(u){localStorage.setItem(LS_USERS,JSON.stringify(u));}
+function tx(){return JSON.parse(localStorage.getItem(LS_TX)||'[]');}
+function saveTx(t){localStorage.setItem(LS_TX,JSON.stringify(t));}
+function products(){return JSON.parse(localStorage.getItem(LS_PROD)||'[]');}
+function saveProducts(p){localStorage.setItem(LS_PROD,JSON.stringify(p));}
+function addTx(f,t,a,d){const k=tx();k.unshift({time:new Date().toLocaleString(),from:f,to:t,amount:a,desc:d});saveTx(k);}
+(function init(){
+  let u=users();
+  if(Object.keys(u).length===0){
+    u.teacher1={login:'teacher1',pass:'123',role:'teacher'};
+    saveUsers(u);
+  }
+})();
+function loginTeacher(){
+  document.getElementById('loginSection').classList.add('hidden');
+  show('students');
+  alert("Xush kelibsiz, o‘qituvchi!");
+}
+function show(id){
+  ['students','coins','products','transactions'].forEach(s=>{
+    document.getElementById(s+'Section').classList.add('hidden');
+  });
+  document.getElementById(id+'Section').classList.remove('hidden');
+  if(id==='students')renderStudents();
+  if(id==='products')renderProducts();
+  if(id==='transactions')renderTx();
+}
+function addStudent(){
+  const l=studentLogin.value.trim(),p=studentPass.value.trim()||'123';
+  if(!l){alert('Login kiriting');return;}
+  let u=users();if(u[l]){alert('Bu login band');return;}
+  u[l]={login:l,pass:p,role:'student',balance:0};
+  saveUsers(u);addTx('teacher',l,0,'Talaba qo‘shildi');
+  renderStudents();alert('Talaba qo‘shildi!');
+}
+function deleteStudent(){
+  const l=studentDel.value.trim();let u=users();
+  if(!u[l]){alert('Topilmadi');return;}
+  delete u[l];saveUsers(u);addTx('teacher',l,0,'Talaba o‘chirildi');
+  renderStudents();alert('Talaba o‘chirildi!');
+}
+function renderStudents(){
+  const list=Object.values(users()).filter(x=>x.role==='student');
+  let html='<table><tr><th>Login</th><th>Parol</th><th>Balans</th></tr>';
+  list.forEach(s=>{html+=`<tr><td>${s.login}</td><td>${s.pass}</td><td>${s.balance||0}</td></tr>`;});
+  html+='</table>';studentList.innerHTML=html;
+}
+function addCoin(){
+  const l=coinLogin.value.trim(),a=Number(coinAmount.value||0);let u=users();
+  if(!u[l]){alert('Talaba topilmadi');return;}
+  u[l].balance=(u[l].balance||0)+a;saveUsers(u);addTx('teacher',l,a,'Coin qo‘shildi');
+  renderStudents();alert('Coin qo‘shildi!');
+}
+function removeCoin(){
+  const l=coinLogin.value.trim(),a=Number(coinAmount.value||0);let u=users();
+  if(!u[l]){alert('Talaba topilmadi');return;}
+  u[l].balance=Math.max(0,(u[l].balance||0)-a);saveUsers(u);addTx('teacher',l,-a,'Coin ayirildi');
+  renderStudents();alert('Coin ayirildi!');
+}
+function addProduct(){
+  const n=productName.value.trim(),p=Number(productPrice.value||0),d=productDesc.value.trim(),f=productImage.files[0];
+  if(!n||p<=0){alert('Nom va narx kiriting');return;}
+  let prods=products();if(prods.find(x=>x.name===n)){alert('Bu nomdagi mahsulot mavjud');return;}
+  if(f){const reader=new FileReader();reader.onload=e=>{
+    prods.push({name:n,price:p,desc:d,img:e.target.result});saveProducts(prods);
+    addTx('teacher','store',0,`Mahsulot qo‘shildi: ${n}`);renderProducts();alert('Mahsulot qo‘shildi!');
+  };reader.readAsDataURL(f);}else{
+    prods.push({name:n,price:p,desc:d,img:''});saveProducts(prods);
+    addTx('teacher','store',0,`Mahsulot qo‘shildi: ${n}`);renderProducts();alert('Mahsulot qo‘shildi!');
+  }
+}
+function deleteProduct(){
+  const n=productDel.value.trim();let p=products().filter(x=>x.name!==n);
+  saveProducts(p);addTx('teacher','store',0,`Mahsulot o‘chirildi: ${n}`);renderProducts();alert('Mahsulot o‘chirildi!');
+}
+function renderProducts(){
+  const p=products();let html='<table><tr><th>Rasm</th><th>Nom</th><th>Narx</th><th>Izoh</th></tr>';
+  p.forEach(x=>{html+=`<tr><td>${x.img?`<img src="${x.img}">`:'-'}</td><td>${x.name}</td><td>${x.price}</td><td>${x.desc}</td></tr>`;});
+  html+='</table>';productList.innerHTML=html;
+}
+function renderTx(){
+  const t=tx();let html='<table><tr><th>Vaqt</th><th>Kimdan</th><th>Kimga</th><th>Miqdor</th><th>Izoh</th></tr>';
+  t.forEach(x=>{html+=`<tr><td>${x.time}</td><td>${x.from}</td><td>${x.to}</td><td>${x.amount}</td><td>${x.desc}</td></tr>`;});
+  html+='</table>';txList.innerHTML=html;
+}
+function logout(){location.reload();}
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MiniCraft — Yakhyobek</title>
+  <style>
+    body{
+      margin:0;
+      background:#87CEEB;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      font-family:sans-serif;
+    }
+    h1{text-align:center;margin:10px;color:#333;}
+    #gameCanvas{
+      border:2px solid #333;
+      background:#6B8E23; /* grass */
+      display:block;
+      margin-top:10px;
+    }
+    .controls{margin-top:10px;color:#333;}
+    button{padding:6px 10px;margin:0 4px;border-radius:4px;border:none;background:#555;color:white;cursor:pointer;}
+    button:hover{background:#333;}
+  </style>
+</head>
+<body>
+  <h1>MiniCraft Demo — Yakhyobek</h1>
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+  <div class="controls">
+    <span>Harakat: ↑ ↓ ← → , Blok qo‘y: Z , Olib tashlash: X</span>
+  </div>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const tileSize = 40;
+    const cols = canvas.width / tileSize;
+    const rows = canvas.height / tileSize;
+
+    // dunyo: 0-bo‘sh, 1-blok
+    let world = Array(rows).fill().map(()=>Array(cols).fill(0));
+
+    // qahramon pozitsiyasi
+    let player = {x: Math.floor(cols/2), y: Math.floor(rows/2)};
+
+    // qahramon chizish
+    function drawPlayer(){
+      ctx.fillStyle = '#FF0000';
+      ctx.fillRect(player.x*tileSize, player.y*tileSize, tileSize, tileSize);
+    }
+
+    // dunyo chizish
+    function drawWorld(){
+      for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+          if(world[r][c]==1){
+            ctx.fillStyle = '#8B4513'; // block color
+            ctx.fillRect(c*tileSize, r*tileSize, tileSize, tileSize);
+          } else {
+            ctx.fillStyle = '#6B8E23'; // grass
+            ctx.fillRect(c*tileSize, r*tileSize, tileSize, tileSize);
+          }
+        }
+      }
+    }
+
+    function draw(){
+      drawWorld();
+      drawPlayer();
+    }
+
+    draw();
+
+    // tugmalar
+    document.addEventListener('keydown', (e)=>{
+      switch(e.key){
+        case 'ArrowUp':
+        case 'w':
+          if(player.y>0) player.y--;
+          break;
+        case 'ArrowDown':
+        case 's':
+          if(player.y<rows-1) player.y++;
+          break;
+        case 'ArrowLeft':
+        case 'a':
+          if(player.x>0) player.x--;
+          break;
+        case 'ArrowRight':
+        case 'd':
+          if(player.x<cols-1) player.x++;
+          break;
+        case 'z': // blok qo‘yish
+          world[player.y][player.x] = 1;
+          break;
+        case 'x': // olib tashlash
+          world[player.y][player.x] = 0;
+          break;
+      }
+      draw();
+    });
+  </script>
+</body>
+</html>

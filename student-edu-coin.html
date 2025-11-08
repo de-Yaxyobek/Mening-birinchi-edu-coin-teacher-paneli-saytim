@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>EduCoin — Talaba Paneli</title>
+<style>
+body{
+  font-family:Arial,Helvetica,sans-serif;
+  background:linear-gradient(135deg,#042a4a,#01647a);
+  color:#e8f8fb;
+  margin:0;
+}
+header{
+  background:#013f5a;
+  padding:12px;
+  display:flex;
+  justify-content:space-around;
+  align-items:center;
+}
+header button{
+  background:#0089b7;
+  border:none;
+  border-radius:6px;
+  color:white;
+  font-weight:bold;
+  padding:10px 18px;
+  cursor:pointer;
+}
+header button:hover{background:#00a3d9;}
+main{
+  max-width:900px;
+  margin:20px auto;
+  background:#012a3d;
+  padding:20px;
+  border-radius:12px;
+  box-shadow:0 0 15px rgba(0,0,0,0.4);
+}
+input,textarea,button{
+  width:100%;
+  padding:10px;
+  margin-top:8px;
+  border-radius:6px;
+  border:1px solid rgba(255,255,255,0.1);
+  background:rgba(255,255,255,0.05);
+  color:#e8f8fb;
+  font-size:14px;
+}
+button{background:#0089b7;cursor:pointer;font-weight:bold;}
+button:hover{background:#00a3d9;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{padding:8px;text-align:left;font-size:14px;border-bottom:1px solid rgba(255,255,255,0.2);}
+img{max-width:120px;border-radius:6px;}
+.hidden{display:none;}
+h3{margin-top:0;}
+.coinBox{
+  background:#01435f;
+  padding:10px;
+  border-radius:8px;
+  text-align:center;
+  margin-bottom:15px;
+  font-weight:bold;
+  font-size:18px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <button onclick="show('profile')">Profil</button>
+  <button onclick="show('products')">Mahsulotlar</button>
+  <button onclick="show('rating')">Reyting</button>
+  <button onclick="logout()">Chiqish</button>
+</header>
+
+<main>
+  <!-- === Login sahifasi === -->
+  <section id="loginSection">
+    <h3>Talaba kirish</h3>
+    <input id="login" placeholder="Login"/>
+    <input id="pass" type="password" placeholder="Parol"/>
+    <button onclick="loginStudent()">Kirish</button>
+  </section>
+
+  <!-- === Profil === -->
+  <section id="profileSection" class="hidden">
+    <h3>Mening profilim</h3>
+    <div class="coinBox">Sizda: <span id="coinBalance">0</span> EDU Coin mavjud 💰</div>
+    <div>
+      <h4>Login: <span id="profileLogin"></span></h4>
+      <h4>Parol: <span id="profilePass"></span></h4>
+    </div>
+  </section>
+
+  <!-- === Mahsulotlar === -->
+  <section id="productsSection" class="hidden">
+    <h3>Barcha mahsulotlar</h3>
+    <div id="productList"></div>
+  </section>
+
+  <!-- === Reyting === -->
+  <section id="ratingSection" class="hidden">
+    <h3>Talabalar reytingi</h3>
+    <div id="ratingList"></div>
+  </section>
+</main>
+
+<script>
+/* === LocalStorage kalitlari === */
+const LS_USERS='edu_users_v2', LS_TX='edu_tx_v2', LS_PROD='edu_products_v1', LS_ACTIVE='edu_active_student';
+let currentStudent=null;
+
+/* === Ma'lumot olish === */
+function users(){return JSON.parse(localStorage.getItem(LS_USERS)||'{}');}
+function saveUsers(u){localStorage.setItem(LS_USERS,JSON.stringify(u));}
+function products(){return JSON.parse(localStorage.getItem(LS_PROD)||'[]');}
+function tx(){return JSON.parse(localStorage.getItem(LS_TX)||'[]');}
+
+/* === Avval kirgan foydalanuvchini eslab qolish === */
+window.onload=function(){
+  const active=localStorage.getItem(LS_ACTIVE);
+  if(active){
+    const u=users()[active];
+    if(u&&u.role==='student'){
+      currentStudent=u;
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('profileSection').classList.remove('hidden');
+      renderProfile();
+    }
+  }
+}
+
+/* === Login === */
+function loginStudent(){
+  const l=document.getElementById('login').value.trim();
+  const p=document.getElementById('pass').value.trim();
+  const u=users();
+  if(!u[l]||u[l].pass!==p||u[l].role!=='student'){
+    alert('Login yoki parol xato!');
+    return;
+  }
+  currentStudent=u[l];
+  localStorage.setItem(LS_ACTIVE,l); // foydalanuvchini eslab qolish
+  document.getElementById('loginSection').classList.add('hidden');
+  document.getElementById('profileSection').classList.remove('hidden');
+  renderProfile();
+  alert(`Xush kelibsiz, ${currentStudent.login}!`);
+}
+
+/* === Navigatsiya === */
+function show(id){
+  ['profile','products','rating'].forEach(s=>{
+    document.getElementById(s+'Section').classList.add('hidden');
+  });
+  document.getElementById(id+'Section').classList.remove('hidden');
+  if(id==='profile') renderProfile();
+  if(id==='products') renderProducts();
+  if(id==='rating') renderRating();
+}
+
+/* === Profil === */
+function renderProfile(){
+  if(!currentStudent)return;
+  const u=users()[currentStudent.login];
+  document.getElementById('profileLogin').innerText=u.login;
+  document.getElementById('profilePass').innerText=u.pass;
+  document.getElementById('coinBalance').innerText=u.balance||0;
+}
+
+/* === Mahsulotlar === */
+function renderProducts(){
+  const list=products();
+  const u=users()[currentStudent.login];
+  let html='<table><tr><th>Rasm</th><th>Nom</th><th>Narx</th><th>Izoh</th><th>Harakat</th></tr>';
+  list.forEach(x=>{
+    html+=`<tr>
+      <td>${x.img?`<img src="${x.img}">`:'-'}</td>
+      <td>${x.name}</td>
+      <td>${x.price}</td>
+      <td>${x.desc}</td>
+      <td><button onclick="buyProduct('${x.name}',${x.price})">Sotib olish</button></td>
+    </tr>`;
+  });
+  html+='</table>';
+  document.getElementById('productList').innerHTML=html;
+}
+
+/* === Mahsulot sotib olish === */
+function buyProduct(name,price){
+  const u=users();
+  const s=u[currentStudent.login];
+  if((s.balance||0)<price){
+    alert('Coin yetarli emas!');
+    return;
+  }
+  s.balance-=price;
+  saveUsers(u);
+  const t=tx();
+  t.unshift({
+    time:new Date().toLocaleString(),
+    from:s.login,
+    to:'store',
+    amount:-price,
+    desc:`Mahsulot sotib olindi: ${name}`
+  });
+  localStorage.setItem(LS_TX,JSON.stringify(t));
+  alert(`Siz ${name} mahsulotini ${price} coin evaziga sotib oldingiz!`);
+  renderProfile();
+}
+
+/* === Reyting === */
+function renderRating(){
+  const u=Object.values(users()).filter(x=>x.role==='student');
+  const sorted=u.sort((a,b)=>(b.balance||0)-(a.balance||0));
+  let html='<table><tr><th>O‘rin</th><th>Login</th><th>Balans</th></tr>';
+  sorted.forEach((s,i)=>{
+    html+=`<tr><td>${i+1}</td><td>${s.login}</td><td>${s.balance||0}</td></tr>`;
+  });
+  html+='</table>';
+  document.getElementById('ratingList').innerHTML=html;
+}
+
+/* === Logout === */
+function logout(){
+  localStorage.removeItem(LS_ACTIVE);
+  location.reload();
+}
+</script>
+
+</body>
+</html>
