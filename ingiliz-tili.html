@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>JokeBot AKA — Hazillashadigan Chat</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#071222; --card:#0f1724; --accent:#ff7a18;
+    --muted:#9fb0bd; --glass: rgba(255,255,255,0.03); --ok:#86efac; --bad:#ff7a7a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,Inter var,ui-sans-serif,system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;background:linear-gradient(180deg,var(--bg),#051022);color:#e6f7ff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .app{width:100%;max-width:1100px;background:linear-gradient(180deg,var(--panel),#042033);border-radius:14px;padding:14px;box-shadow:0 12px 40px rgba(2,6,23,0.6);display:grid;grid-template-columns:340px 1fr;gap:14px;min-height:70vh}
+  /* LEFT: controls */
+  .left{padding:10px;display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--card);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+  h2{margin:0 0 6px 0;font-size:18px}
+  label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
+  select,input,textarea,button{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:14px}
+  button{background:var(--accent);border:none;color:#081018;font-weight:700;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  .row{display:flex;gap:8px}
+  .row > *{flex:1}
+  .small{font-size:13px;color:var(--muted)}
+  .muted{color:var(--muted)}
+  /* right: chat */
+  .chatWrap{display:flex;flex-direction:column;height:100%}
+  .chatHeader{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px}
+  .title{display:flex;gap:10px;align-items:center}
+  .avatar{width:44px;height:44px;border-radius:10px;background:linear-gradient(180deg,#fff3e0,#ffd8a8);display:flex;align-items:center;justify-content:center;font-weight:900;color:#081018}
+  .messages{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+  .message{max-width:75%;padding:10px;border-radius:10px;background:var(--glass);position:relative}
+  .me{align-self:flex-end;background:linear-gradient(90deg,#08304a,#064156)}
+  .bot{align-self:flex-start;background:linear-gradient(90deg,#102026,#14323b)}
+  .meta{font-size:12px;color:var(--muted);margin-top:6px}
+  .composer{display:flex;gap:8px;padding:10px;border-radius:8px}
+  .composer textarea{flex:1;min-height:56px;resize:vertical;padding:10px;border-radius:10px}
+  .typing{opacity:0.9;font-size:13px;color:var(--muted)}
+  .controlsSmall{display:flex;gap:8px;align-items:center}
+  .badge{display:inline-block;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:13px;color:var(--muted)}
+  /* extras */
+  .list{max-height:160px;overflow:auto;padding-right:6px}
+  .item{padding:8px;border-radius:8px;cursor:pointer;margin-bottom:6px}
+  .item:hover{background:rgba(255,255,255,0.02)}
+  .fav{color:var(--accent);cursor:pointer}
+  .footerNote{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+  @media (max-width:900px){
+    .app{grid-template-columns:1fr;min-height:80vh}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="left">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>JokeBot AKA</h2>
+          <div class="small">Hazilchi do'stingiz — do'stona, muloyim va xavfsiz</div>
+        </div>
+        <div style="text-align:right">
+          <div class="avatar">AKA</div>
+        </div>
+      </div>
+
+      <label>Kategoriya</label>
+      <select id="catSelect">
+        <option value="random">Tasodifiy</option>
+        <option value="short">Qisqa</option>
+        <option value="dad">Dad jokes</option>
+        <option value="long">Hikoya / Uzun</option>
+        <option value="wordplay">Soʻz oʻyini</option>
+      </select>
+
+      <label>Hazil rejimi</label>
+      <select id="modeSelect">
+        <option value="pure-joke">Faqat hazil</option>
+        <option value="reply-with-joke">Savolga hazil bilan javob</option>
+        <option value="sarcastic">Sarkastik (yumshoq)</option>
+        <option value="dad">Dad-mode (no-risk)</option>
+      </select>
+
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="btnJoke">Hazilni oling</button>
+        <button class="ghost" id="btnVoice">O'qib ber</button>
+      </div>
+
+      <hr style="margin:12px 0;border:none;height:1px;background:rgba(255,255,255,0.03)">
+
+      <div style="display:flex;gap:8px">
+        <input id="openaiKey" placeholder="OpenAI API (ixtiyoriy)" />
+        <button class="ghost" id="saveKeyBtn">Saqlash</button>
+      </div>
+      <div class="small muted" style="margin-top:6px">Agar kalit qoʻysangiz, AKA yanada ijodiy hazillar beradi.</div>
+    </div>
+
+    <div class="card">
+      <h3>Sevimlilar & Tarix</h3>
+      <div class="row">
+        <button class="ghost" id="btnExport">Export</button>
+        <button class="ghost" id="btnImport">Import</button>
+      </div>
+      <label style="margin-top:8px">Sevimli hazillar</label>
+      <div id="favList" class="list"></div>
+      <label style="margin-top:8px">So'nggi 10</label>
+      <div id="historyList" class="list"></div>
+    </div>
+
+    <div class="card">
+      <h3>Hazilingizni qo'shing</h3>
+      <textarea id="newJoke" placeholder="Hazil matnini yozing (ildiz: qisa yoki uzun, neat)."></textarea>
+      <div class="row">
+        <button id="addJokeBtn">Qo'shish</button>
+        <button class="ghost" id="clearCustom">Tozalash</button>
+      </div>
+      <div class="small muted" style="margin-top:8px">Joylashtirilgan hazillarni moderatsiya qiling — no-no so'zlar bloklanadi.</div>
+    </div>
+
+    <div class="card">
+      <h3>Sozlamalar</h3>
+      <label>Hotkeys</label>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="ghost" id="toggleHotkeys">ON</button>
+        <div class="small muted" style="align-self:center">Enter = yuborish, / = input</div>
+      </div>
+      <label style="margin-top:8px">Kontent filtri</label>
+      <div class="small muted">Agar xazil no-no so'zlarni oʻz ichiga olsa, avtomatik yumshatadi yoki rad etadi.</div>
+    </div>
+  </div>
+
+  <!-- CHAT -->
+  <div class="chatWrap card" id="chatPanel">
+    <div class="chatHeader">
+      <div class="title">
+        <div class="avatar">AKA</div>
+        <div>
+          <div style="font-weight:800">JokeBot AKA</div>
+          <div class="small muted">Hazillashamiz — eng xo'ppi hazillar!</div>
+        </div>
+      </div>
+      <div class="controlsSmall">
+        <div id="typingIndicator" class="typing small" style="display:none">AKA yozmoqda…</div>
+        <div class="badge" id="modeBadge">Mode: pure-joke</div>
+      </div>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="composer">
+      <textarea id="chatInput" placeholder="Savolingizni yoki 'hazil' deb yozing... (Ctrl+Enter yangi qator, Enter yuborish)"></textarea>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button id="sendBtn">Yuborish</button>
+        <button class="ghost" id="clearChat">Tozalash</button>
+      </div>
+    </div>
+
+    <div class="footerNote small muted">Javoblarga baho bering: 👍 / 👎 — va sevimlilarga qoʻshing</div>
+  </div>
+</div>
+
+<script>
+/* JokeBot AKA — full frontend
+   - localStorage keys:
+     - jokebot_history_v1, jokebot_favs_v1, jokebot_custom_v1, jokebot_openai
+   - features: offline jokes, optional OpenAI completions, TTS, export/import, filter
+*/
+
+// ---------------- constants & storage ----------------
+const LS_HISTORY = 'jokebot_history_v1';
+const LS_FAVS = 'jokebot_favs_v1';
+const LS_CUSTOM = 'jokebot_custom_v1';
+const LS_OPENAI = 'jokebot_openai_v1';
+const LS_SETTINGS = 'jokebot_settings_v1';
+
+let history = JSON.parse(localStorage.getItem(LS_HISTORY) || '[]');
+let favs = JSON.parse(localStorage.getItem(LS_FAVS) || '[]');
+let custom = JSON.parse(localStorage.getItem(LS_CUSTOM) || '[]');
+let openaiKey = localStorage.getItem(LS_OPENAI) || '';
+let settings = JSON.parse(localStorage.getItem(LS_SETTINGS) || '{"hotkeys":true}');
+
+const NO_NO = ['bomb','kill','rape','fuck','nigger','racist','terror','child','incest','porn','sexual']; // simple blacklist (expandable)
+
+// ---------------- offline jokes DB ----------------
+const JOKES = {
+  short: [
+    "— Doktor, men qaysidir tunoqman. — Qanday? — Soat 3 da uxlashni unutaman.",
+    "Nega matematika kitobi qaygʻuda? — Chunki u muammolarga toʻla.",
+    "Stulni oqsoqol nima deb ataydi? — Stul: men butun hayotimni toʻg'ri o'tirdim."
+  ],
+  dad: [
+    "Nega chumoli komp'yuter ishlatmaydi? — Chunki u katta faylni ko'tara olmaydi.",
+    "Onam: 'Bugun sovutgichda hech nima yo'q'. Men: 'E, u o'zini yashirishda yaxshi.'"
+  ],
+  long: [
+    "Bir kishi doktorga keldi: 'Doktor, qachon uxlashga yotganimda ham ishlarimni o'ylayman.' Doktor: 'Unda ertalab uyg'onganingizda nima bo'ladi?' U: 'Uydagi ishlarni yarataman.'",
+    "Bir uy bekasi bodom bilan to'lib ketgan sumkani yo'qotib qo'ydi. Keyin topgach: 'Endi bodom qizishi boshlanadi' deb hayajonlanibdi."
+  ],
+  wordplay: [
+    "Kitob va choy nima uchrashganida? — Ular 'page'ga qoʻygan (page / page-turning pun).",
+    "Elektronika do'konidagi juftlik: 'Biz kuchlanish bilan uchrashdik'."
+  ],
+  random: [] // will combine
+};
+// merge all into random
+JOKES.random = [...JOKES.short, ...JOKES.dad, ...JOKES.long, ...JOKES.wordplay];
+
+// ---------------- DOM refs ----------------
+const messagesEl = document.getElementById('messages');
+const chatInput = document.getElementById('chatInput');
+const sendBtn = document.getElementById('sendBtn');
+const btnJoke = document.getElementById('btnJoke');
+const btnVoice = document.getElementById('btnVoice');
+const catSelect = document.getElementById('catSelect');
+const modeSelect = document.getElementById('modeSelect');
+const typingIndicator = document.getElementById('typingIndicator');
+const modeBadge = document.getElementById('modeBadge');
+const favListEl = document.getElementById('favList');
+const histListEl = document.getElementById('historyList');
+const addJokeBtn = document.getElementById('addJokeBtn');
+const newJokeEl = document.getElementById('newJoke');
+const openaiKeyEl = document.getElementById('openaiKey');
+const saveKeyBtn = document.getElementById('saveKeyBtn');
+const toggleHotkeysBtn = document.getElementById('toggleHotkeys');
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const clearChatBtn = document.getElementById('clearChat');
+const btnSaveKey = document.getElementById('saveKeyBtn');
+
+// ---------------- helpers ----------------
+function saveAll(){
+  localStorage.setItem(LS_HISTORY, JSON.stringify(history));
+  localStorage.setItem(LS_FAVS, JSON.stringify(favs));
+  localStorage.setItem(LS_CUSTOM, JSON.stringify(custom));
+  localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
+}
+
+function nowTs(){ return (new Date()).toLocaleString(); }
+
+function filterBad(text){
+  const t = (text||'').toLowerCase();
+  for(const bad of NO_NO){
+    if(t.includes(bad)) return true;
+  }
+  return false;
+}
+
+function sanitize(text){
+  const div = document.createElement('div'); div.innerText = text; return div.innerHTML;
+}
+
+// ---------------- render UI ----------------
+function renderHistory(){
+  histListEl.innerHTML = '';
+  const last = history.slice(-10).reverse();
+  last.forEach(item => {
+    const div = document.createElement('div'); div.className = 'item';
+    div.innerHTML = `<strong>${sanitize(item.role==='me'? item.text : item.text)}</strong>
+      <div class="small muted">${item.role==='me'? 'Siz' : 'AKA'} · ${item.ts}</div>`;
+    div.onclick = ()=> { if(item.role==='bot') speakText(item.text); }
+    histListEl.appendChild(div);
+  });
+}
+
+function renderFavs(){
+  favListEl.innerHTML = '';
+  favs.forEach((j, idx)=>{
+    const div = document.createElement('div'); div.className = 'item';
+    div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="flex:1">${sanitize(j)}</div>
+      <div style="display:flex;gap:8px">
+        <button class="ghost" onclick="useJoke(${idx})">Use</button>
+        <button class="ghost" onclick="removeFav(${idx})">Del</button>
+      </div></div>`;
+    favListEl.appendChild(div);
+  });
+}
+
+function renderMessages(){
+  messagesEl.innerHTML = '';
+  for(const msg of history){
+    const el = document.createElement('div');
+    el.className = 'message ' + (msg.role==='me'? 'me':'bot');
+    el.innerHTML = `${sanitize(msg.text)}
+      <div class="meta">${msg.role==='me'? 'Siz' : 'AKA'} · ${msg.ts}</div>
+      ${msg.role==='bot'? `<div style="display:flex;gap:8px;margin-top:6px;align-items:center">
+        <button class="ghost" onclick="speakText(${JSON.stringify(msg.text)})">🔊</button>
+        <button class="ghost" onclick="rateMessage('${msg.id}',true)">👍</button>
+        <button class="ghost" onclick="rateMessage('${msg.id}',false)">👎</button>
+        <button class="ghost" onclick="addToFav(${JSON.stringify(msg.text)})">⭐</button>
+      </div>`: ''}
+    `;
+    messagesEl.appendChild(el);
+  }
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  renderHistory();
+  renderFavs();
+}
+
+// ---------------- actions: send & generate ----------------
+function appendMessage(role, text, id=null){
+  const item = { id: id || ('m_'+Math.random().toString(36).slice(2,9)), role, text, ts: Date.now(), tsHuman: nowTs(), ts: nowTs() };
+  // normalize property names for display
+  item.ts = nowTs();
+  history.push(item);
+  saveAll();
+  renderMessages();
+  return item;
+}
+
+async function sendUserMessage(text){
+  if(!text || !text.trim()) return;
+  // push user
+  appendMessage('me', text);
+  chatInput.value = '';
+  // AKA thinks
+  await respondTo(text);
+}
+
+async function respondTo(userText){
+  showTyping(true);
+  const mode = modeSelect.value;
+  const cat = catSelect.value;
+  const openai = localStorage.getItem(LS_OPENAI) || '';
+  // moderate input
+  if(filterBad(userText)){
+    await delay(600);
+    appendMessage('bot', "Kechirasiz, bu turdagi soʻrovga javob bera olmayman. Yumshoqroq soʻrang 😅");
+    showTyping(false);
+    return;
+  }
+
+  // If OpenAI key provided and mode allows creative
+  if(openai && (mode !== 'dad')){
+    try{
+      const prompt = buildPrompt(userText, mode, cat);
+      const ans = await callOpenAI(openai, prompt);
+      if(ans){
+        appendMessage('bot', ans);
+        showTyping(false);
+        return;
+      }
+    }catch(err){
+      console.warn('OpenAI failed', err);
+      // fallback to offline
+    }
+  }
+
+  // offline generation
+  await delay(700 + Math.random()*600);
+  const joketext = offlineGenerate(userText, mode, cat);
+  appendMessage('bot', joketext);
+  showTyping(false);
+  return;
+}
+
+// small delay util
+function delay(ms){ return new Promise(res=>setTimeout(res, ms)); }
+
+// offline generator: simple heuristics
+function offlineGenerate(userText, mode, cat){
+  // if user asked for "hazil" or "tell me a joke"
+  const t = userText.toLowerCase();
+  if(t.includes('hazil') || t.includes('joke') || t.includes('tell me') || t.trim().length < 20 && t.endsWith('?')===false){
+    // return random joke from cat
+    const pool = (cat && JOKES[cat] && JOKES[cat].length>0) ? JOKES[cat] : JOKES.random.concat(custom);
+    const cand = pool[Math.floor(Math.random()*pool.length)] || "Hozir hazil topilmadi — keyinroq yana so'rang 😅";
+    return adaptTone(cand, mode);
+  }
+  // if user asks question -> reply-with-joke or pure-joke
+  if(mode === 'reply-with-joke'){
+    // pick short joke and append quick answer
+    const answer = simpleAnswer(userText);
+    const pool = JOKES.short.concat(custom);
+    const j = pool[Math.floor(Math.random()*pool.length)];
+    return answer + "\n\n— " + adaptTone(j, 'short');
+  }
+
+  // sarcasm mode
+  if(mode === 'sarcastic'){
+    const pool = JOKES.wordplay.concat(JOKES.short);
+    const j = pool[Math.floor(Math.random()*pool.length)];
+    return adaptTone("Ha, albatta... " + j, 'sarcastic');
+  }
+
+  // dad mode (safe)
+  if(mode === 'dad'){
+    const pool = JOKES.dad.concat(JOKES.short);
+    return adaptTone(pool[Math.floor(Math.random()*pool.length)], 'dad');
+  }
+
+  // default fallback: witty tie-in using keywords
+  const pool = JOKES.random.concat(custom);
+  const p = pool[Math.floor(Math.random()*pool.length)] || "Men hozir hazil topa olmayapman, keyinroq urinib ko'ring 😉";
+  return adaptTone(p, mode);
+}
+
+function adaptTone(text, mode){
+  // slight variations by mode
+  if(mode==='sarcastic') return text + " (😉)";
+  if(mode==='dad') return "Dad-style: " + text;
+  return text;
+}
+
+function simpleAnswer(userText){
+  // very lightweight mapping
+  const tl = userText.toLowerCase();
+  if(tl.includes('work')||tl.includes('ish')) return "Ishmi? Kuch to'plang — hazil: ";
+  if(tl.includes('love')||tl.includes('sev')) return "Sevgi haqida? Bilaman: ";
+  if(tl.includes('why')||tl.includes('nima')) return "Nima uchun? Chunki hayot shunday ekan — lekin kuling: ";
+  return "Mana bir hazil:";
+}
+
+// build prompt for OpenAI (if user set key)
+function buildPrompt(userText, mode, cat){
+  let intro = "Siz hazilchi ChatBot: foydalanuvchi bilan do'stona, muloyim va xavfsiz hazillar bo'lishi kerak. Hech qachon irqchilik, jinsiy, zo'ravon yoki bolalarga qaratilgan pornografik mazmun yozmang. ";
+  intro += "Foydalanuvchi so'rov: " + userText + "\nTalab: ";
+  if(mode==='pure-joke') intro += "Faqat hazil bering, qisqacha.";
+  else if(mode==='reply-with-joke') intro += "Avval qisqacha javob bering, keyin hazil qo'shing.";
+  else if(mode==='sarcastic') intro += "Sarkastik ammo muloyim hazil bering (ko'p hammer emas).";
+  else if(mode==='dad') intro += "Dad joke: juda xavfsiz, so'z o'yiniga asoslangan, noo'rin emas.";
+  if(cat && cat !== 'random') intro += " Kategoriya: " + cat + ".";
+  intro += " Javobni 2-3 gap bilan cheklang.";
+  return intro;
+}
+
+// call OpenAI (Chat completions) — simple fetch, user-provided key
+async function callOpenAI(key, prompt){
+  try{
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+key },
+      body: JSON.stringify({ model: 'gpt-4o-mini', messages:[{role:'user', content:prompt}], max_tokens:200 })
+    });
+    if(!res.ok) throw new Error('OpenAI: ' + res.status);
+    const data = await res.json();
+    const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || null;
+    return text;
+  }catch(err){
+    console.warn('OpenAI error', err);
+    return null;
+  }
+}
+
+// ---------------- events: UI interactions ----------------
+sendBtn.addEventListener('click', ()=> sendUserMessage(chatInput.value));
+chatInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' && !e.ctrlKey){
+    e.preventDefault();
+    sendBtn.click();
+  }
+  // allow Ctrl+Enter for newline
+});
+
+btnJoke.addEventListener('click', async ()=>{
+  await sendUserMessage('hazil'); // user asks for joke
+});
+
+btnVoice.addEventListener('click', ()=> {
+  // speak last bot message
+  const lastBot = [...history].reverse().find(x=>x.role==='bot');
+  if(lastBot) speakText(lastBot.text);
+});
+
+addJokeBtn.addEventListener('click', ()=> {
+  const t = newJokeEl.value.trim();
+  if(!t) return alert('Hazil matnini kiriting');
+  if(filterBad(t)) return alert('Bu matn mavjud xavfli soʻzlarni oʻz ichiga oladi — boshqa hazil yozing.');
+  custom.unshift(t);
+  localStorage.setItem(LS_CUSTOM, JSON.stringify(custom));
+  newJokeEl.value = '';
+  alert('Hazil qoʻshildi (local).');
+});
+
+saveKeyBtn.addEventListener('click', ()=> {
+  const k = openaiKeyEl.value.trim();
+  if(!k) return alert('Kalit kiriting yoki bekor qiling');
+  localStorage.setItem(LS_OPENAI, k); openaiKey = k;
+  alert('OpenAI kaliti saqlandi (brauzer localStorage). Agar OpenAI ishlamasa, CORS yoki kalit maʼlumotlaringiz sababli ishlamasligi mumkin.');
+});
+
+toggleHotkeysBtn.addEventListener('click', ()=> {
+  settings.hotkeys = !settings.hotkeys;
+  toggleHotkeysBtn.innerText = settings.hotkeys ? 'ON' : 'OFF';
+  saveAll();
+});
+
+// export/import
+btnExport.addEventListener('click', ()=> {
+  const data = { history, favs, custom };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'jokebot_export.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+btnImport.addEventListener('click', ()=> {
+  const input = document.createElement('input'); input.type='file'; input.accept='application/json';
+  input.onchange = e => {
+    const f = e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try{
+        const obj = JSON.parse(ev.target.result);
+        if(obj.history) history = obj.history;
+        if(obj.favs) favs = obj.favs;
+        if(obj.custom) custom = obj.custom;
+        saveAll();
+        renderMessages();
+        alert('Import bajarildi.');
+      }catch(err){ alert('JSON yuklashda xato'); }
+    };
+    reader.readAsText(f);
+  };
+  input.click();
+});
+
+// clear chat
+clearChatBtn.addEventListener('click', ()=> {
+  if(!confirm('Chat tarixini tozalaysizmi?')) return;
+  history = []; saveAll(); renderMessages();
+});
+
+// use favorite
+function useJoke(idx){
+  const joke = favs[idx];
+  if(joke) sendUserMessage(joke);
+}
+
+function removeFav(idx){
+  favs.splice(idx,1); saveAll(); renderFavs();
+}
+function addToFav(text){
+  if(!favs.includes(text)){ favs.unshift(text); saveAll(); renderFavs(); alert('Sevimlılarga qo\'shildi'); }
+}
+
+// rate message (thumbs up/down)
+function rateMessage(id, ok){
+  // simple feedback: append system note and store to history meta
+  const entry = history.find(h=>h.id===id);
+  if(!entry) return;
+  entry.rating = ok ? 1 : -1;
+  saveAll(); renderMessages();
+  alert(ok ? 'Rahmat! Yoqdi 🙂' : 'Rahmat! Taklif qabul qilindi 🙏');
+}
+
+// speak TTS
+function speakText(text){
+  try{
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'en-US'; // jokes are often english; user can change
+    speechSynthesis.speak(utter);
+  }catch(err){ alert('TTS mavjud emas yoki brauzer qo\'llab-quvvatlamaydi.'); }
+}
+
+// show typing indicator
+function showTyping(on){
+  typingIndicator.style.display = on ? 'block' : 'none';
+}
+
+// keyboard hotkeys
+document.addEventListener('keydown', (e)=>{
+  if(!settings.hotkeys) return;
+  if(e.key === '/' && document.activeElement !== chatInput){
+    e.preventDefault(); chatInput.focus();
+  }
+  if(e.key === 'k' && e.ctrlKey){
+    e.preventDefault(); btnJoke.click();
+  }
+});
+
+// ---------------- initial rendering & hooks ----------------
+function init(){
+  // load stored
+  history = JSON.parse(localStorage.getItem(LS_HISTORY) || '[]');
+  favs = JSON.parse(localStorage.getItem(LS_FAVS) || '[]');
+  custom = JSON.parse(localStorage.getItem(LS_CUSTOM) || '[]');
+  openaiKey = localStorage.getItem(LS_OPENAI) || '';
+  if(openaiKey) openaiKeyEl.value = openaiKey;
+  settings = JSON.parse(localStorage.getItem(LS_SETTINGS) || '{"hotkeys":true}');
+  toggleHotkeysBtn.innerText = settings.hotkeys ? 'ON' : 'OFF';
+  // render
+  renderMessages();
+  modeBadge.innerText = 'Mode: ' + modeSelect.value;
+  modeSelect.addEventListener('change', ()=> modeBadge.innerText = 'Mode: ' + modeSelect.value);
+  // if no history, welcome
+  if(history.length === 0){
+    appendMessage('bot', "Salom! Men JokeBot AKA — hazilchi do'stingizman. 'Hazilni oling' tugmasini bosing yoki yozing: 'hazil'.", 'welcome');
+  }
+}
+init();
+
+// helper: appendMessage wrapper for initial welcome
+function appendMessage(role, text, forcedId){
+  const item = { id: forcedId || ('m_'+Math.random().toString(36).slice(2,9)), role: role==='me'?'me':'bot', text, ts: nowTs() };
+  history.push(item);
+  saveAll();
+  renderMessages();
+  return item;
+}
+
+// allow clicking prefilled joke
+histListEl.addEventListener('click', (e)=>{ /* placeholder */ });
+
+// ---------------- small content moderation on adding custom jokes ----------------
+function containsNoNo(text){
+  return filterBad(text);
+}
+
+// expose some functions to global for buttons in markup
+window.sendUserMessage = sendUserMessage;
+window.speakText = speakText;
+window.addToFav = addToFav;
+window.useJoke = useJoke;
+window.removeFav = removeFav;
+window.seedDemoJokes = function(){ /* optional */ };
+
+// ---------------- auto-save settings on unload ----------------
+window.addEventListener('beforeunload', ()=> { saveAll(); });
+
+// ---------------- small polish: clicking a history item inserts to input ----------------
+histListEl.addEventListener('click', e=>{
+  const itemDiv = e.target.closest('.item');
+  if(!itemDiv) return;
+  chatInput.value = itemDiv.innerText;
+  chatInput.focus();
+});
+
+</script>
+</body>
+</html>
